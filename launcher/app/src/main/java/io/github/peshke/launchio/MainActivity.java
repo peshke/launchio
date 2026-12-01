@@ -535,6 +535,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         heroDesc = findViewById(R.id.heroDesc);
         heroOpen = findViewById(R.id.heroOpen);
         heroOpen.setOnClickListener(v -> openFeatured());
+        // Left/Right on the button step through the hero's titles (rotation waits while it has focus).
+        heroOpen.setOnKeyListener((v, keyCode, e) -> {
+            int step = keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+            if (step == 0 || featured.size() < 2) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) showFeatured(featuredIndex + step);
+            return true;
+        });
         // Hold OK: the cards' menu for the title on screen (remove it from Continue watching, or hide the pick).
         heroOpen.setOnLongClickListener(v -> {
             if (!featured.isEmpty()) onCardLongPress(featured.get(featuredIndex), v);

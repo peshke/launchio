@@ -535,6 +535,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         heroDesc = findViewById(R.id.heroDesc);
         heroOpen = findViewById(R.id.heroOpen);
         heroOpen.setOnClickListener(v -> openFeatured());
+        // Hold OK: the cards' menu for the title on screen (remove it from Continue watching, or hide the pick).
+        heroOpen.setOnLongClickListener(v -> {
+            if (!featured.isEmpty()) onCardLongPress(featured.get(featuredIndex), v);
+            return true;
+        });
         heroLogo = findViewById(R.id.heroLogo);
         heroLogos = choices().getBoolean(HERO_LOGO_KEY, true);
         plainArt = choices().getBoolean(PLAIN_ART_KEY, false);

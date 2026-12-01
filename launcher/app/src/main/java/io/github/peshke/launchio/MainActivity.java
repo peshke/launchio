@@ -189,6 +189,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
     /** config.xml ambient_glow, overridable by a theme. Off: the glow view is gone and no fade or colour animator
      *  is started for it, so a focus move costs nothing extra on a launcher that runs all day. */
     private boolean ambientGlow;
+    /** config.xml dock_title: the focused app's name above the dock when the hero has no titles. */
+    private boolean dockTitle = true;
     /** config.xml app_glow: the highlight takes the focused app's colour on every tile. */
     private boolean appGlow;
     /** config.xml glow_style: the shape setAmbient paints the glow mask in. */
@@ -575,9 +577,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         }
         appGlow = cfg.appGlow;
         glowStyle = cfg.glowStyle;
-        // dock_title false: the name above the dock (and the featured title) never shows; the glow
-        // still follows the dock.
-        if (!cfg.dockTitle) hero.setVisibility(View.GONE);
+        // dock_title false: the app's name above the dock never shows (the glow still follows the dock). The
+        // featured hero is Launchio's own and shows either way: a theme pack turning dock_title off hid it.
+        dockTitle = cfg.dockTitle;
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         clockRefresh = new ClockRefresh(clockBlock);
@@ -2010,6 +2012,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             else heroArt.setAlpha(0f);
         }
 
+        float nameAlpha = dockTitle ? 1f : 0f;
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the
             // full-screen panel, and this switch exists for the GPUs that cannot afford it.
@@ -2018,7 +2021,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             fillHero(position, label);
             hero.setY(y);
             hero.setTranslationX(0f);
-            hero.setAlpha(1f);
+            hero.setAlpha(nameAlpha);
             if (ambientGlow) {
                 setAmbient(color);
                 ambient.setAlpha(1f);
@@ -2034,7 +2037,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             fillHero(position, label);
             hero.setY(y);
             hero.setTranslationX(0f);
-            hero.animate().alpha(1f).setDuration(260).start();
+            hero.animate().alpha(nameAlpha).setDuration(260).start();
             if (ambientGlow) {
                 setAmbient(color);
                 ambient.animate().alpha(1f).setDuration(600).start();
@@ -2046,7 +2049,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
                 fillHero(position, label);
                 hero.setY(y);
                 hero.setTranslationX(12 * density);
-                hero.animate().alpha(1f).translationX(0f).setDuration(200).start();
+                hero.animate().alpha(nameAlpha).translationX(0f).setDuration(200).start();
             }).start();
             if (ambientGlow && advancedEffects) {
                 transitionAmbient(color);
@@ -2064,7 +2067,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             hero.setY(y);
             // onPause cancels the fade-ins, and a second Home during one lands on the same tile, which starts none:
             // finish them, or the shelf and the glow stay dim until focus moves to another app.
-            if (hero.getAlpha() < 1f) hero.animate().alpha(1f).setDuration(260).start();
+            if (hero.getAlpha() < nameAlpha) hero.animate().alpha(nameAlpha).setDuration(260).start();
             if (ambientGlow && color == ambientColor && ambient.getAlpha() < 1f) {
                 ambient.animate().alpha(1f).setDuration(600).start();
             }
@@ -2165,6 +2168,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
      */
     private void backdropMode(boolean backdrop) {
         if (!backdropLayer) return;
+        if (wallpaperPlayer != null) wallpaperPlayer.coveredBy(backdrop);
         View scrim = findViewById(R.id.heroScrim);
         scrim.animate().cancel();
         if (animations) scrim.animate().alpha(backdrop ? 1f : 0f).setDuration(300).start();

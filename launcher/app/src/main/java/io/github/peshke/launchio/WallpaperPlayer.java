@@ -55,8 +55,8 @@ final class WallpaperPlayer {
     /** wallpaper_captions: the shown picture's name from wallpapers/captions.txt; null when off or there are none. */
     private final TextView caption;
     private final Map<String, String> names;
-    /** The grid is scrolled away from the dock, so the caption is faded out (scrolledAway). */
-    private boolean captionAway;
+    /** The caption is faded out: the grid is scrolled away from the dock, or a backdrop covers the picture. */
+    private boolean captionAway, scrolled, covered;
     /** wallpaper_moods: the collection's groups by time of day; empty rotates through all of it. */
     private final Map<String, Set<String>> moods;
     /** config.xml latitude and longitude for the sun's times, and today's {sunrise, sunset} once worked out. */
@@ -248,6 +248,18 @@ final class WallpaperPlayer {
      * grid, so rows scrolled up under it would put the text over the tiles: it fades out while the grid is scrolled.
      */
     void scrolledAway(boolean away) {
+        scrolled = away;
+        fadeCaption();
+    }
+
+    /** Home's backdrop is over the wallpaper, so the caption would name a picture no one can see. */
+    void coveredBy(boolean backdrop) {
+        covered = backdrop;
+        fadeCaption();
+    }
+
+    private void fadeCaption() {
+        boolean away = scrolled || covered;
         if (caption == null || away == captionAway) return;
         captionAway = away;
         View holder = (View) caption.getParent();

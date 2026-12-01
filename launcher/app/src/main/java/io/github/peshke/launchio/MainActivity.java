@@ -711,6 +711,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         rowsPanel.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
             if (now != null && !inRows(now)) rowsPanel.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         });
+        addRow("", SEARCH_KEY);
+        rows.get(0).view.setVisibility(View.GONE);
         addRow(getString(R.string.continue_watching), null);
         List<String> chosen = chosenCatalogs(choices(), getResources());
         for (String[] c : catalogChoices(getResources(), choices())) {
@@ -873,6 +875,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             else if (buttonPanel) open(new Intent(this, QuickSettingsActivity.class));
             else open(systemIntent(Settings.ACTION_SETTINGS));
         });
+        View btnSearch = findViewById(R.id.btnSearch);
+        btnSearch.setOnClickListener(v -> showSearch());
         btnReorder = findViewById(R.id.btnReorder);
         btnReorder.setOnClickListener(v -> toggleReorder());
         btnReorder.setVisibility(cfg.reorderButton ? View.VISIBLE : View.GONE);
@@ -950,6 +954,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v.getId() == rightButton;
         };
         btnInputs.setOnKeyListener(pillKeys);
+        findViewById(R.id.btnSearch).setOnKeyListener(pillKeys);
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
@@ -1820,6 +1825,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        // Search results up: Back closes them and goes home to the dock.
+        if (rows.get(0).view.getVisibility() == View.VISIBLE) {
+            showRow(0, new ArrayList<>());
+            grid.scrollToPosition(0);
+            focusTile(dockSlot());
+            return;
+        }
         // Deep in the rows, or in the apps below the dock: Back goes home to the dock tile you came from.
         View f = getCurrentFocus();
         if (f != null && (inRows(f) || (!singleRow && focusedTilePosition() >= COLUMNS))) {
@@ -2098,7 +2110,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         for (String c : heroChoices(choices(), getResources())) heroCatalogs.add(catalogKey(choices(), c));
         Set<String> need = new java.util.LinkedHashSet<>();
         if (heroPicks) need.addAll(heroCatalogs);
-        for (MediaRow r : rows) if (r.key != null) need.add(r.key);
+        for (MediaRow r : rows) if (r.key != null && !SEARCH_KEY.equals(r.key)) need.add(r.key);
         if (need.isEmpty() && !heroWatching && !continueOn) return;
         feed.load(this, getString(R.string.catalog_addon), need, heroWatching || continueOn,
                 heroWatching ? Featured.SHOWS : 0, plainArt, (watching, shows, catalogs) -> {
@@ -2106,9 +2118,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
                     List<List<Featured.Item>> heroLists = new ArrayList<>();
                     if (heroPicks) for (String c : heroCatalogs) if (catalogs.containsKey(c)) heroLists.add(unhidden(catalogs.get(c)));
                     setFeatured(Featured.mix(shows, heroLists, Featured.MAX));
-                    showRow(0, continueOn ? watching : new ArrayList<>());
-                    for (int i = 1; i < rows.size(); i++) {
-                        List<Featured.Item> l = catalogs.get(rows.get(i).key);
+                    for (int i = 0; i < rows.size(); i++) {
+                        String key = rows.get(i).key;
+                        if (SEARCH_KEY.equals(key)) continue;   // stays until Back or the next search
+                        if (key == null) {
+                            showRow(i, continueOn ? watching : new ArrayList<>());
+                            continue;
+                        }
+                        List<Featured.Item> l = catalogs.get(key);
                         showRow(i, l != null ? unhidden(l) : new ArrayList<>());
                     }
                 });
@@ -4169,6 +4186,54 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             loadFeatured();
         });
         showMenu(popup, panel, card);
+    }
+
+    /** The rows' key for the search results row, always rows.get(0). */
+    static final String SEARCH_KEY = "search:";
+
+    /** Search: a title typed with the TV's keyboard (or the phone remote); Enter searches. */
+    private void showSearch() {
+        android.widget.EditText field = new android.widget.EditText(this);
+        field.setSingleLine(true);
+        field.setHint(R.string.search_hint);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.search)
+                .setView(field)
+                .setPositiveButton(R.string.search, (d, which) -> search(field.getText().toString().trim()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        field.setOnEditorActionListener((v, action, event) -> {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            return true;
+        });
+    }
+
+    /** Movies and series from the add-on's search, in a row at the top; focus goes to the first result. */
+    private void search(String query) {
+        if (query.isEmpty()) return;
+        String addon = getString(R.string.catalog_addon);
+        String q = android.net.Uri.encode(query);
+        // shortcut: one plain thread per search; move it to Feed's executor if searches ever overlap badly.
+        new Thread(() -> {
+            List<Featured.Item> movies = Featured.catalog(addon, "movie/top/search=" + q, Featured.ROW);
+            List<Featured.Item> series = Featured.catalog(addon, "series/top/search=" + q, Featured.ROW);
+            List<Featured.Item> found = Featured.mix(new ArrayList<>(), java.util.Arrays.asList(movies, series), Featured.ROW);
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                List<Featured.Item> shown = unhidden(found);
+                if (shown.isEmpty()) {
+                    Toast.makeText(this, getString(R.string.search_none, query), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                MediaRow row = rows.get(0);
+                row.title.setText(getString(R.string.search_results, query));
+                row.last = 0;
+                showRow(0, shown);
+                row.list.scrollToPosition(0);
+                rowsPanel.post(() -> focusRow(0));
+            });
+        }, "search").start();
     }
 
     /** A catalog without the titles hidden with hold OK. */

@@ -73,6 +73,10 @@
     <string name="my_catalog_link">My catalog link</string>
     <string name="my_catalog_help">Paste the link of a catalog from one of your add-ons, ending in .json, like https://…/catalog/movie/my-list.json. It is then offered as My catalog for the Featured picks and the rows. Leave it empty to clear it.</string>
     <string name="hide_title">Hide this title</string>
+    <string name="search">Search</string>
+    <string name="search_hint">A movie or series</string>
+    <string name="search_results">Results for “%1$s”</string>
+    <string name="search_none">Nothing found for “%1$s”</string>
     <string name="hidden_titles">Hidden titles</string>
     <string name="hidden_none">None</string>
     <string name="hidden_show_again">Show every hidden title again?</string>

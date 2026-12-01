@@ -717,7 +717,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             dockDecoration = new DockDecoration(COLUMNS, density, cfg.alwaysShowNames, cfg.dockGlass, cfg.dockEvenPadding,
                     cfg.dockBand, singleRow, cfg.dockBandAll);
             grid.addItemDecoration(dockDecoration);
-            if ("christmas".equals(themeEffects())) {
+            if (ChristmasView.wanted(this)) {
                 christmas = new ChristmasView(this, animations && !reducedMotion);
                 root.addView(christmas, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -2098,26 +2098,33 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         return themeWallpaper ? DOCK_BG_GLOW : choices().getString(DOCK_BG_KEY, DOCK_BG_BOTH);
     }
 
-    /** Over a theme pack's pictures: the hero at 60 % until its button has focus. Full size otherwise. */
+    /** Over a theme pack's pictures the hero stays out of the way, small and a little faded, until its button has focus. */
+    private boolean heroTucked(boolean focused) {
+        return themeWallpaper && !focused;
+    }
+
+    private float heroScale(boolean focused) {
+        return heroTucked(focused) ? 0.45f : 1f;
+    }
+
+    private float heroAlpha(boolean focused) {
+        return heroTucked(focused) ? 0.75f : 1f;
+    }
+
     private void sizeHero(boolean focused) {
-        float scale = themeWallpaper && !focused ? 0.6f : 1f;
+        float scale = heroScale(focused);
+        if (!heroShown) {
+            // Not on screen: only the size, so the next showFeaturedShelf fades it in at the right one.
+            hero.setScaleX(scale);
+            hero.setScaleY(scale);
+            return;
+        }
         if (!animations || reducedMotion) {
             hero.setScaleX(scale);
             hero.setScaleY(scale);
+            hero.setAlpha(heroAlpha(focused));
         } else {
-            hero.animate().scaleX(scale).scaleY(scale).setDuration(240).start();
-        }
-    }
-
-    /** The theme pack's "effects" key: "christmas" adds snow and lights; empty without a pack. */
-    private String themeEffects() {
-        File dir = Config.dir(this);
-        if (dir == null) return "";
-        try {
-            byte[] json = java.nio.file.Files.readAllBytes(new File(dir, Config.FILE_NAME).toPath());
-            return new org.json.JSONObject(new String(json, java.nio.charset.StandardCharsets.UTF_8)).optString("effects", "");
-        } catch (Exception e) {
-            return "";   // no pack, or one Config already ignores
+            hero.animate().scaleX(scale).scaleY(scale).alpha(heroAlpha(focused)).setDuration(240).start();
         }
     }
 
@@ -2266,11 +2273,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         hero.animate().cancel();
         heroArt.animate().cancel();
         placeHero();
+        boolean focused = heroOpen.hasFocus();
         if (!animations) {
-            hero.setAlpha(1f);
+            hero.setAlpha(heroAlpha(focused));
+            hero.setScaleX(heroScale(focused));
+            hero.setScaleY(heroScale(focused));
             heroArt.setAlpha(art);
         } else {
-            hero.animate().alpha(1f).setDuration(reducedMotion ? 100 : 260).start();
+            hero.animate().alpha(heroAlpha(focused)).scaleX(heroScale(focused)).scaleY(heroScale(focused))
+                    .setDuration(reducedMotion ? 100 : 260).start();
             heroArt.animate().alpha(art).setDuration(reducedMotion ? 140 : 600).start();
         }
         heroShown = true;

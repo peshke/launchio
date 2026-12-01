@@ -162,6 +162,10 @@ public final class LauncherSettingsActivity extends Activity {
         clockBgChoice = findViewById(R.id.clockBgChoice);
         clockBgChoice.setOnClickListener(v -> {
             String now = clockBackground();
+            if ("theme".equals(now)) {
+                Toast.makeText(this, R.string.dock_bg_theme_help, Toast.LENGTH_LONG).show();
+                return;
+            }
             String next = MainActivity.CLOCK_BG_GLOW.equals(now) ? MainActivity.CLOCK_BG_PHOTOS
                     : MainActivity.CLOCK_BG_PHOTOS.equals(now) ? MainActivity.CLOCK_BG_BACKDROPS : MainActivity.CLOCK_BG_GLOW;
             choices.edit().putString(MainActivity.CLOCK_BG_KEY, next).apply();
@@ -321,6 +325,7 @@ public final class LauncherSettingsActivity extends Activity {
     /** A poster link in Nuvio's format, pasted with the TV's keyboard or the phone remote; empty clears it. */
     /** The clock screensaver's background as chosen, or as config.xml's clock_wallpaper has it. */
     private String clockBackground() {
+        if (MainActivity.themeWallpaper(this, Config.load(this))) return "theme";
         String bg = choices.getString(MainActivity.CLOCK_BG_KEY, null);
         if (bg != null) return bg;
         return Config.load(this).clockWallpaper ? MainActivity.CLOCK_BG_PHOTOS : MainActivity.CLOCK_BG_GLOW;
@@ -583,7 +588,7 @@ public final class LauncherSettingsActivity extends Activity {
                 hidden > 0 ? String.valueOf(hidden) : getString(R.string.hidden_none)));
         String clockBg = clockBackground();
         clockBgChoice.setText(getString(R.string.setting_state, getString(R.string.clock_bg),
-                getString(MainActivity.CLOCK_BG_PHOTOS.equals(clockBg) ? R.string.clock_bg_photos
+                getString("theme".equals(clockBg) ? R.string.dock_bg_theme : MainActivity.CLOCK_BG_PHOTOS.equals(clockBg) ? R.string.clock_bg_photos
                         : MainActivity.CLOCK_BG_BACKDROPS.equals(clockBg) ? R.string.clock_bg_backdrops : R.string.clock_bg_glow)));
         rowsChoice.setText(getString(R.string.setting_state, getString(R.string.rows_label),
                 rowNames.length() > 0 ? rowNames : getString(R.string.off)));

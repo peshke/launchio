@@ -43,6 +43,8 @@ final class ClockScene {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
     private final View content;
+    /** The Christmas pack's snow and lights, or null. */
+    private ChristmasView christmas;
     private final ClockRefresh clockRefresh;
     private final ImageView ambient;
     private final GradientDrawable glow;
@@ -79,6 +81,14 @@ final class ClockScene {
     /** root is the inflated dream_clock layout. */
     ClockScene(View root) {
         content = root.findViewById(R.id.dreamContent);
+        // The Christmas pack: snow over the screensaver, and a string of lights around the clock that moves with it.
+        if (ChristmasView.wanted(root.getContext())) {
+            Config cfg = Config.load(root.getContext());
+            christmas = new ChristmasView(root.getContext(), cfg.animations && !cfg.reducedMotion);
+            ((android.view.ViewGroup) content.getParent()).addView(christmas, new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            christmas.light(content, 28, 22);
+        }
         clockRefresh = new ClockRefresh(content);
         ambient = root.findViewById(R.id.dreamAmbient);
         glow = new GradientDrawable();
@@ -91,6 +101,7 @@ final class ClockScene {
     }
 
     void start() {
+        if (christmas != null) christmas.start();
         content.setAlpha(0f);
         content.post(() -> {
             placeClock();
@@ -103,6 +114,7 @@ final class ClockScene {
     }
 
     void stop() {
+        if (christmas != null) christmas.stop();
         handler.removeCallbacksAndMessages(null);   // the tick and any glow steps still queued
         clockRefresh.stop();
         content.animate().cancel();
@@ -128,6 +140,8 @@ final class ClockScene {
         if (glowOff) ambient.setBackground(null);
         String bg = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE)
                 .getString(MainActivity.CLOCK_BG_KEY, null);
+        // A theme pack's own pictures win, as on Home's dock: they are what the pack is for.
+        if (MainActivity.themeWallpaper(ctx, cfg)) bg = MainActivity.CLOCK_BG_PHOTOS;
         if (MainActivity.CLOCK_BG_BACKDROPS.equals(bg)) {
             // The hero's backdrops Home kept (MainActivity.saveForClock), a new one every minute; none yet: the glow.
             File[] kept = new File(ctx.getFilesDir(), "clock").listFiles((d, n) -> n.endsWith(".jpg"));

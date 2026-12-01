@@ -32,6 +32,8 @@ final class ChristmasView extends View {
     private final Paint flake = new Paint(Paint.ANTI_ALIAS_FLAG), bulb = new Paint(Paint.ANTI_ALIAS_FLAG),
             halo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<View> lit = new ArrayList<>();
+    /** Per lit view: its corner radius in dp (negative: a pill, half its height) and how far out the string runs. */
+    private final List<float[]> litShape = new ArrayList<>();
     private View grid;
     private DockDecoration dock;
     private final RectF rect = new RectF();
@@ -53,9 +55,28 @@ final class ChristmasView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    /** A view to string lights around (the top bar's buttons); skipped while it is not shown. */
+    /** A pill-shaped view to string lights around (the top bar's buttons); skipped while it is not shown. */
     void light(View v) {
+        light(v, -1, 6);
+    }
+
+    /** Lights around a view with these corners (dp; negative for a pill), this far outside it (dp). */
+    void light(View v, float cornerDp, float outsetDp) {
         lit.add(v);
+        litShape.add(new float[]{cornerDp, outsetDp});
+    }
+
+    /** The theme pack asks for it: "effects": "christmas" in its config.json. */
+    static boolean wanted(Context ctx) {
+        java.io.File dir = Config.dir(ctx);
+        if (dir == null) return false;
+        try {
+            byte[] json = java.nio.file.Files.readAllBytes(new java.io.File(dir, Config.FILE_NAME).toPath());
+            return "christmas".equals(new org.json.JSONObject(new String(json, java.nio.charset.StandardCharsets.UTF_8))
+                    .optString("effects", ""));
+        } catch (Exception e) {
+            return false;   // no pack, or one Config already ignores
+        }
     }
 
     /** Lights around the dock's band, which DockDecoration draws in the grid. */
@@ -82,12 +103,15 @@ final class ChristmasView extends View {
         last = now;
         if (motion) snow(c, dt, now);
         getLocationInWindow(here);
-        for (View v : lit) {
+        for (int k = 0; k < lit.size(); k++) {
+            View v = lit.get(k);
             if (v.getVisibility() != VISIBLE || v.getWidth() == 0) continue;
+            float[] shape = litShape.get(k);
             v.getLocationInWindow(there);
-            rect.set(there[0] - here[0], there[1] - here[1], there[0] - here[0] + v.getWidth(), there[1] - here[1] + v.getHeight());
-            rect.inset(-6 * d, -6 * d);
-            lights(c, rect, rect.height() / 2, 18 * d, now, 1);
+            float x = there[0] - here[0], y = there[1] - here[1];
+            rect.set(x, y, x + v.getWidth(), y + v.getHeight());
+            rect.inset(-shape[1] * d, -shape[1] * d);
+            lights(c, rect, shape[0] < 0 ? rect.height() / 2 : shape[0] * d, 18 * d, now, 1 + k);
         }
         if (dock != null && grid != null && dock.bandShown()) {
             grid.getLocationInWindow(there);

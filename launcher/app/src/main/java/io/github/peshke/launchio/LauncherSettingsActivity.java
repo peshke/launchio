@@ -170,6 +170,10 @@ public final class LauncherSettingsActivity extends Activity {
         });
         dockBgChoice = findViewById(R.id.dockBgChoice);
         dockBgChoice.setOnClickListener(v -> {
+            if (MainActivity.themeWallpaper(this, Config.load(this))) {
+                Toast.makeText(this, R.string.dock_bg_theme_help, Toast.LENGTH_LONG).show();
+                return;
+            }
             String now = choices.getString(MainActivity.DOCK_BG_KEY, MainActivity.DOCK_BG_BOTH);
             String next = MainActivity.DOCK_BG_BOTH.equals(now) ? MainActivity.DOCK_BG_BACKDROP
                     : MainActivity.DOCK_BG_BACKDROP.equals(now) ? MainActivity.DOCK_BG_GLOW : MainActivity.DOCK_BG_BOTH;
@@ -549,8 +553,9 @@ public final class LauncherSettingsActivity extends Activity {
         heroLogoChoice.setText(getString(R.string.setting_state, getString(R.string.hero_logos),
                 getString(choices.getBoolean(MainActivity.HERO_LOGO_KEY, true) ? R.string.on : R.string.off)));
         String bg = choices.getString(MainActivity.DOCK_BG_KEY, MainActivity.DOCK_BG_BOTH);
+        if (MainActivity.themeWallpaper(this, Config.load(this))) bg = "theme";
         dockBgChoice.setText(getString(R.string.setting_state, getString(R.string.dock_bg),
-                getString(MainActivity.DOCK_BG_BACKDROP.equals(bg) ? R.string.dock_bg_backdrop
+                getString("theme".equals(bg) ? R.string.dock_bg_theme : MainActivity.DOCK_BG_BACKDROP.equals(bg) ? R.string.dock_bg_backdrop
                         : MainActivity.DOCK_BG_GLOW.equals(bg) ? R.string.dock_bg_glow : R.string.dock_bg_both)));
         showArtChoice.setText(getString(R.string.setting_state, getString(R.string.show_art),
                 getString(choices.getBoolean(MainActivity.PLAIN_ART_KEY, false) ? R.string.art_plain : R.string.art_nuvio)));

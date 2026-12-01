@@ -19,6 +19,22 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    /** The band as last drawn, in the grid's coordinates, for ChristmasView's lights. */
+    private final RectF lastBand = new RectF();
+    private float lastRadius;
+    private boolean bandShown;
+
+    RectF band() {
+        return lastBand;
+    }
+
+    float bandRadius() {
+        return lastRadius;
+    }
+
+    boolean bandShown() {
+        return bandShown;
+    }
 
     /** Extra band below the tiles for their names (always_show_names), in px. */
     private final float namesRoom;
@@ -114,6 +130,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
                 rect.union(l, t, r, b);
             }
         }
+        bandShown = any;
         if (!any) return;
         float pad = 14 * density;
         // The band can only draw inside the grid, and the first and last dock tiles sit 12dp in from its
@@ -151,6 +168,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             shaderTop = rect.top;
             shaderBottom = rect.bottom;
         }
+        lastBand.set(rect);
+        lastRadius = radius;
         c.drawRoundRect(rect, radius, radius, band);
         c.drawRoundRect(rect, radius, radius, edge);
     }

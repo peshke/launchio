@@ -1,0 +1,145 @@
+package io.github.peshke.launchio;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PathMeasure;
+import android.graphics.RectF;
+import android.os.SystemClock;
+import android.view.View;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * A theme pack's "effects": "christmas": snow falling over Home, and strings of twinkling lights around the dock's
+ * band and the top bar's buttons. One transparent view over everything, so only it redraws (about 30 times a
+ * second); with reduced motion there is no snow and the lights stay lit.
+ */
+final class ChristmasView extends View {
+
+    private static final int FLAKES = 70;
+    private static final int[] COLORS = {0xFFFF453A, 0xFF30D158, 0xFFFFD60A, 0xFF0A84FF, 0xFFFF9F0A};
+    private static final long FRAME_MS = 33, STILL_FRAME_MS = 500;
+
+    private final boolean motion;
+    private final float d;
+    private final Random random = new Random();
+    private final float[] fx = new float[FLAKES], fy = new float[FLAKES], fr = new float[FLAKES],
+            fspeed = new float[FLAKES], fphase = new float[FLAKES];
+    private final Paint flake = new Paint(Paint.ANTI_ALIAS_FLAG), bulb = new Paint(Paint.ANTI_ALIAS_FLAG),
+            halo = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final List<View> lit = new ArrayList<>();
+    private View grid;
+    private DockDecoration dock;
+    private final RectF rect = new RectF();
+    private final Path path = new Path();
+    private final PathMeasure measure = new PathMeasure();
+    private final float[] pos = new float[2];
+    private final int[] here = new int[2], there = new int[2];
+    private boolean running, seeded;
+    private long last;
+    private final Runnable frame = this::invalidate;
+
+    ChristmasView(Context ctx, boolean motion) {
+        super(ctx);
+        this.motion = motion;
+        d = ctx.getResources().getDisplayMetrics().density;
+        flake.setColor(0xFFFFFFFF);
+        setFocusable(false);
+        setClickable(false);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    /** A view to string lights around (the top bar's buttons); skipped while it is not shown. */
+    void light(View v) {
+        lit.add(v);
+    }
+
+    /** Lights around the dock's band, which DockDecoration draws in the grid. */
+    void lightDock(View grid, DockDecoration dock) {
+        this.grid = grid;
+        this.dock = dock;
+    }
+
+    void start() {
+        running = true;
+        last = SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    void stop() {
+        running = false;
+        removeCallbacks(frame);
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        long now = SystemClock.uptimeMillis();
+        float dt = Math.min(0.1f, (now - last) / 1000f);
+        last = now;
+        if (motion) snow(c, dt, now);
+        getLocationInWindow(here);
+        for (View v : lit) {
+            if (v.getVisibility() != VISIBLE || v.getWidth() == 0) continue;
+            v.getLocationInWindow(there);
+            rect.set(there[0] - here[0], there[1] - here[1], there[0] - here[0] + v.getWidth(), there[1] - here[1] + v.getHeight());
+            rect.inset(-6 * d, -6 * d);
+            lights(c, rect, rect.height() / 2, 18 * d, now);
+        }
+        if (dock != null && grid != null && dock.bandShown()) {
+            grid.getLocationInWindow(there);
+            rect.set(dock.band());
+            rect.offset(there[0] - here[0], there[1] - here[1]);
+            rect.inset(-5 * d, -5 * d);
+            lights(c, rect, dock.bandRadius() + 5 * d, 26 * d, now);
+        }
+        if (running) postDelayed(frame, motion ? FRAME_MS : STILL_FRAME_MS);
+    }
+
+    private void snow(Canvas c, float dt, long now) {
+        int w = getWidth(), h = getHeight();
+        if (w == 0 || h == 0) return;
+        if (!seeded) {
+            for (int i = 0; i < FLAKES; i++) newFlake(i, w, random.nextFloat() * h);
+            seeded = true;
+        }
+        for (int i = 0; i < FLAKES; i++) {
+            fy[i] += fspeed[i] * dt;
+            fx[i] += (float) Math.sin(now / 1400.0 + fphase[i]) * 14 * d * dt;
+            if (fy[i] - fr[i] > h) newFlake(i, w, -fr[i]);
+            flake.setAlpha((int) (110 + fr[i] / d * 30));   // bigger flakes are nearer, so brighter
+            c.drawCircle(fx[i], fy[i], fr[i], flake);
+        }
+    }
+
+    private void newFlake(int i, int w, float y) {
+        fx[i] = random.nextFloat() * w;
+        fy[i] = y;
+        fr[i] = (1.2f + random.nextFloat() * 2.8f) * d;
+        fspeed[i] = (18 + random.nextFloat() * 40) * d * (fr[i] / (3 * d));
+        fphase[i] = random.nextFloat() * 6.28f;
+    }
+
+    /** Bulbs evenly along a rounded outline, each its own colour, twinkling out of step. */
+    private void lights(Canvas c, RectF r, float radius, float spacing, long now) {
+        path.reset();
+        path.addRoundRect(r, radius, radius, Path.Direction.CW);
+        measure.setPath(path, true);
+        float length = measure.getLength();
+        int n = Math.max(4, Math.round(length / spacing));
+        for (int i = 0; i < n; i++) {
+            measure.getPosTan(i * length / n, pos, null);
+            float glow = motion ? 0.55f + 0.45f * (float) Math.sin(now / 520.0 + i * 1.9) : 1f;
+            int color = COLORS[i % COLORS.length];
+            halo.setColor(color);
+            halo.setAlpha((int) (70 * glow));
+            c.drawCircle(pos[0], pos[1], 6.5f * d, halo);
+            bulb.setColor(color);
+            bulb.setAlpha((int) (255 * (0.5f + 0.5f * glow)));
+            c.drawCircle(pos[0], pos[1], 2.8f * d, bulb);
+        }
+    }
+}

@@ -189,6 +189,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
     /** config.xml ambient_glow, overridable by a theme. Off: the glow view is gone and no fade or colour animator
      *  is started for it, so a focus move costs nothing extra on a launcher that runs all day. */
     private boolean ambientGlow;
+    /** The theme pack's "effects": "christmas" (snow and lights), or null. */
+    private ChristmasView christmas;
+    /** themeWallpaper(): the dock shows the pack's pictures instead of the hero's backdrop. */
+    private boolean themeWallpaper;
     /** config.xml dock_title: the focused app's name above the dock when the hero has no titles. */
     private boolean dockTitle = true;
     /** config.xml app_glow: the highlight takes the focused app's colour on every tile. */
@@ -580,6 +584,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         // dock_title false: the app's name above the dock never shows (the glow still follows the dock). The
         // featured hero is Launchio's own and shows either way: a theme pack turning dock_title off hid it.
         dockTitle = cfg.dockTitle;
+        themeWallpaper = themeWallpaper(this, cfg);
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         clockRefresh = new ClockRefresh(clockBlock);
@@ -705,6 +710,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             dockDecoration = new DockDecoration(COLUMNS, density, cfg.alwaysShowNames, cfg.dockGlass, cfg.dockEvenPadding,
                     cfg.dockBand, singleRow, cfg.dockBandAll);
             grid.addItemDecoration(dockDecoration);
+            if ("christmas".equals(themeEffects())) {
+                christmas = new ChristmasView(this, animations && !reducedMotion);
+                root.addView(christmas, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                christmas.light(findViewById(R.id.topButtons));   // one string around the buttons, not one each
+                christmas.lightDock(grid, dockDecoration);
+            }
         }
         rowsPanel = findViewById(R.id.rowsPanel);
         // The panel is moved into place with a translation, which focus search ignores: it would find the cards
@@ -713,8 +725,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         rowsPanel.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
             if (now != null && !inRows(now)) rowsPanel.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         });
-        addRow("", SEARCH_KEY);
-        rows.get(0).view.setVisibility(View.GONE);
         addRow(getString(R.string.continue_watching), null);
         List<String> chosen = chosenCatalogs(choices(), getResources());
         for (String[] c : catalogChoices(getResources(), choices())) {
@@ -877,8 +887,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             else if (buttonPanel) open(new Intent(this, QuickSettingsActivity.class));
             else open(systemIntent(Settings.ACTION_SETTINGS));
         });
-        View btnSearch = findViewById(R.id.btnSearch);
-        btnSearch.setOnClickListener(v -> showSearch());
         btnReorder = findViewById(R.id.btnReorder);
         btnReorder.setOnClickListener(v -> toggleReorder());
         btnReorder.setVisibility(cfg.reorderButton ? View.VISIBLE : View.GONE);
@@ -956,7 +964,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v.getId() == rightButton;
         };
         btnInputs.setOnKeyListener(pillKeys);
-        findViewById(R.id.btnSearch).setOnKeyListener(pillKeys);
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
@@ -1124,6 +1131,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         }
         updateClockVisibility();
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
+        if (christmas != null) christmas.start();
         tileRefresh.onStart();
         loadFeatured();
     }
@@ -1384,6 +1392,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             }
         }
         tileRefresh.onStop();
+        if (christmas != null) christmas.stop();
         // With a key helper on, the process stays in the foreground: Android sends RUNNING_LOW once, often while
         // Home is still in front (which keeps everything), and calls onTrimMemory again only when the level
         // changes. Read the level now that Home is gone, so the tiles go even when the callback came too early.
@@ -1827,13 +1836,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        // Search results up: Back closes them and goes home to the dock.
-        if (rows.get(0).view.getVisibility() == View.VISIBLE) {
-            showRow(0, new ArrayList<>());
-            grid.scrollToPosition(0);
-            focusTile(dockSlot());
-            return;
-        }
         // Deep in the rows, or in the apps below the dock: Back goes home to the dock tile you came from.
         View f = getCurrentFocus();
         if (f != null && (inRows(f) || (!singleRow && focusedTilePosition() >= COLUMNS))) {
@@ -2085,7 +2087,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
     static final String DOCK_BG_BOTH = "both", DOCK_BG_BACKDROP = "backdrop", DOCK_BG_GLOW = "glow";
 
     private String dockBackground() {
-        return choices().getString(DOCK_BG_KEY, DOCK_BG_BOTH);
+        // A theme pack's own pictures are the point of the pack: the hero shows over them, without its backdrop.
+        return themeWallpaper ? DOCK_BG_GLOW : choices().getString(DOCK_BG_KEY, DOCK_BG_BOTH);
+    }
+
+    /** The theme pack's "effects" key: "christmas" adds snow and lights; empty without a pack. */
+    private String themeEffects() {
+        File dir = Config.dir(this);
+        if (dir == null) return "";
+        try {
+            byte[] json = java.nio.file.Files.readAllBytes(new File(dir, Config.FILE_NAME).toPath());
+            return new org.json.JSONObject(new String(json, java.nio.charset.StandardCharsets.UTF_8)).optString("effects", "");
+        } catch (Exception e) {
+            return "";   // no pack, or one Config already ignores
+        }
+    }
+
+    /** A theme pack brought wallpapers of its own (not Launchio's built-in photos), and they are on. */
+    static boolean themeWallpaper(Context ctx, Config cfg) {
+        if (!cfg.wallpaperEnabled || cfg.wallpapers.isEmpty()) return false;
+        String photos = new File(ctx.getFilesDir(), "photos").getPath();
+        return !cfg.wallpapers.get(0).getPath().startsWith(photos);
     }
 
     /** Row cards: tall posters instead of wide pictures; your own poster links (Nuvio's format) for each shape. */
@@ -2113,7 +2135,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         for (String c : heroChoices(choices(), getResources())) heroCatalogs.add(catalogKey(choices(), c));
         Set<String> need = new java.util.LinkedHashSet<>();
         if (heroPicks) need.addAll(heroCatalogs);
-        for (MediaRow r : rows) if (r.key != null && !SEARCH_KEY.equals(r.key)) need.add(r.key);
+        for (MediaRow r : rows) if (r.key != null) need.add(r.key);
         if (need.isEmpty() && !heroWatching && !continueOn) return;
         feed.load(this, getString(R.string.catalog_addon), need, heroWatching || continueOn,
                 heroWatching ? Featured.SHOWS : 0, plainArt, (watching, shows, catalogs) -> {
@@ -2121,14 +2143,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
                     List<List<Featured.Item>> heroLists = new ArrayList<>();
                     if (heroPicks) for (String c : heroCatalogs) if (catalogs.containsKey(c)) heroLists.add(unhidden(catalogs.get(c)));
                     setFeatured(Featured.mix(shows, heroLists, Featured.MAX));
-                    for (int i = 0; i < rows.size(); i++) {
-                        String key = rows.get(i).key;
-                        if (SEARCH_KEY.equals(key)) continue;   // stays until Back or the next search
-                        if (key == null) {
-                            showRow(i, continueOn ? watching : new ArrayList<>());
-                            continue;
-                        }
-                        List<Featured.Item> l = catalogs.get(key);
+                    showRow(0, continueOn ? watching : new ArrayList<>());
+                    for (int i = 1; i < rows.size(); i++) {
+                        List<Featured.Item> l = catalogs.get(rows.get(i).key);
                         showRow(i, l != null ? unhidden(l) : new ArrayList<>());
                     }
                 });
@@ -4190,54 +4207,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             loadFeatured();
         });
         showMenu(popup, panel, card);
-    }
-
-    /** The rows' key for the search results row, always rows.get(0). */
-    static final String SEARCH_KEY = "search:";
-
-    /** Search: a title typed with the TV's keyboard (or the phone remote); Enter searches. */
-    private void showSearch() {
-        android.widget.EditText field = new android.widget.EditText(this);
-        field.setSingleLine(true);
-        field.setHint(R.string.search_hint);
-        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.search)
-                .setView(field)
-                .setPositiveButton(R.string.search, (d, which) -> search(field.getText().toString().trim()))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-        field.setOnEditorActionListener((v, action, event) -> {
-            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
-            return true;
-        });
-    }
-
-    /** Movies and series from the add-on's search, in a row at the top; focus goes to the first result. */
-    private void search(String query) {
-        if (query.isEmpty()) return;
-        String addon = getString(R.string.catalog_addon);
-        String q = android.net.Uri.encode(query);
-        // shortcut: one plain thread per search; move it to Feed's executor if searches ever overlap badly.
-        new Thread(() -> {
-            List<Featured.Item> movies = Featured.catalog(addon, "movie/top/search=" + q, Featured.ROW);
-            List<Featured.Item> series = Featured.catalog(addon, "series/top/search=" + q, Featured.ROW);
-            List<Featured.Item> found = Featured.mix(new ArrayList<>(), java.util.Arrays.asList(movies, series), Featured.ROW);
-            runOnUiThread(() -> {
-                if (isDestroyed()) return;
-                List<Featured.Item> shown = unhidden(found);
-                if (shown.isEmpty()) {
-                    Toast.makeText(this, getString(R.string.search_none, query), Toast.LENGTH_LONG).show();
-                    return;
-                }
-                MediaRow row = rows.get(0);
-                row.title.setText(getString(R.string.search_results, query));
-                row.last = 0;
-                showRow(0, shown);
-                row.list.scrollToPosition(0);
-                rowsPanel.post(() -> focusRow(0));
-            });
-        }, "search").start();
     }
 
     /** A catalog without the titles hidden with hold OK. */

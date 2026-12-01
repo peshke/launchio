@@ -73,10 +73,6 @@
     <string name="my_catalog_link">My catalog link</string>
     <string name="my_catalog_help">Paste the link of a catalog from one of your add-ons, ending in .json, like https://…/catalog/movie/my-list.json. It is then offered as My catalog for the Featured picks and the rows. Leave it empty to clear it.</string>
     <string name="hide_title">Hide this title</string>
-    <string name="search">Search</string>
-    <string name="search_hint">A movie or series</string>
-    <string name="search_results">Results for “%1$s”</string>
-    <string name="search_none">Nothing found for “%1$s”</string>
     <string name="hidden_titles">Hidden titles</string>
     <string name="hidden_none">None</string>
     <string name="hidden_show_again">Show every hidden title again?</string>
@@ -97,6 +93,8 @@
     <string name="dock_bg_both">Backdrop and glow</string>
     <string name="dock_bg_backdrop">Backdrop</string>
     <string name="dock_bg_glow">Colour glow</string>
+    <string name="dock_bg_theme">The theme pack\'s pictures</string>
+    <string name="dock_bg_theme_help">A theme pack with its own pictures is on, so they stay behind the hero. Remove the pack to choose again.</string>
     <string name="art_nuvio">Same as Nuvio</string>
     <string name="art_plain">Plain</string>
     <string name="featured_picks">Featured: recommendations</string>

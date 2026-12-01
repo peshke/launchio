@@ -1775,7 +1775,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        // Home screen: Back goes nowhere, unless back_opens_clock is on.
+        // Deep in the rows, or in the apps below the dock: Back goes home to the dock tile you came from.
+        View f = getCurrentFocus();
+        if (f != null && (inRows(f) || (!singleRow && focusedTilePosition() >= COLUMNS))) {
+            grid.scrollToPosition(0);
+            focusTile(dockSlot());
+            return;
+        }
+        // On the dock: Back goes nowhere, unless back_opens_clock is on.
         if (backOpensClock) startActivity(new Intent(this, ClockActivity.class));
     }
 

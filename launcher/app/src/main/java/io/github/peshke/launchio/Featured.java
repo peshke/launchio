@@ -232,13 +232,17 @@ final class Featured {
 
     /** One of your shows, then two recommendations, and so on; recommendations take turns between catalogs. */
     static List<Item> mix(List<Item> shows, List<List<Item>> catalogs, int max) {
+        // A title shows once: not as a pick when it is one of your shows, nor twice from two catalogs.
+        Set<String> seen = new HashSet<>();
+        for (Item s : shows) if (s.id != null) seen.add(s.id.split(":")[0]);
         List<Item> picks = new ArrayList<>();
         for (int i = 0; ; i++) {
             boolean more = false;
             for (List<Item> l : catalogs) {
                 if (i < l.size()) {
                     more = true;
-                    picks.add(l.get(i));
+                    Item it = l.get(i);
+                    if (it.id == null || seen.add(it.id.split(":")[0])) picks.add(it);
                 }
             }
             if (!more) break;

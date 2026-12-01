@@ -92,4 +92,16 @@ public class FeaturedTest {
         assertEquals("movie", Featured.catalogType("https://addon.test/catalog/movie/top/skip=20.json"));
         assertEquals("movie", Featured.catalogType("https://addon.test/manifest.json"));
     }
+
+    @Test
+    public void aTitleShowsOnceInTheHero() {
+        List<Featured.Item> shows = items("s1");
+        shows.get(0).id = "tt1:2:3";   // an episode of a show that is also popular
+        List<Featured.Item> movies = items("m1", "m2"), series = items("t1", "t2");
+        movies.get(0).id = "tt9";
+        movies.get(1).id = "tt8";
+        series.get(0).id = "tt1";      // your show: not a pick too
+        series.get(1).id = "tt9";      // in both catalogs: once
+        assertEquals("s1 m1 m2", keys(Featured.mix(shows, Arrays.asList(movies, series), 8)));
+    }
 }

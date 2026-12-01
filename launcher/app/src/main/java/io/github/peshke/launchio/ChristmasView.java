@@ -87,14 +87,14 @@ final class ChristmasView extends View {
             v.getLocationInWindow(there);
             rect.set(there[0] - here[0], there[1] - here[1], there[0] - here[0] + v.getWidth(), there[1] - here[1] + v.getHeight());
             rect.inset(-6 * d, -6 * d);
-            lights(c, rect, rect.height() / 2, 18 * d, now);
+            lights(c, rect, rect.height() / 2, 18 * d, now, 1);
         }
         if (dock != null && grid != null && dock.bandShown()) {
             grid.getLocationInWindow(there);
             rect.set(dock.band());
             rect.offset(there[0] - here[0], there[1] - here[1]);
             rect.inset(-5 * d, -5 * d);
-            lights(c, rect, dock.bandRadius() + 5 * d, 26 * d, now);
+            lights(c, rect, dock.bandRadius() + 5 * d, 26 * d, now, 2);
         }
         if (running) postDelayed(frame, motion ? FRAME_MS : STILL_FRAME_MS);
     }
@@ -115,6 +115,15 @@ final class ChristmasView extends View {
         }
     }
 
+    /** A colour index that looks random but is the same for a bulb all through one twinkle. */
+    static int colorAt(int string, int bulb, long turn) {
+        long h = (string * 0x9E3779B97F4A7C15L) ^ (bulb * 0xC2B2AE3D27D4EB4FL) ^ (turn * 0x165667B19E3779F9L);
+        h ^= h >>> 33;
+        h *= 0xFF51AFD7ED558CCDL;
+        h ^= h >>> 33;
+        return (int) Math.floorMod(h, (long) COLORS.length);
+    }
+
     private void newFlake(int i, int w, float y) {
         fx[i] = random.nextFloat() * w;
         fy[i] = y;
@@ -123,8 +132,11 @@ final class ChristmasView extends View {
         fphase[i] = random.nextFloat() * 6.28f;
     }
 
-    /** Bulbs evenly along a rounded outline, each its own colour, twinkling out of step. */
-    private void lights(Canvas c, RectF r, float radius, float spacing, long now) {
+    /**
+     * Bulbs evenly along a rounded outline, twinkling out of step. Each takes a new colour at random from COLORS
+     * every time it fades to its darkest, so the change never shows as a jump.
+     */
+    private void lights(Canvas c, RectF r, float radius, float spacing, long now, int string) {
         path.reset();
         path.addRoundRect(r, radius, radius, Path.Direction.CW);
         measure.setPath(path, true);
@@ -132,8 +144,10 @@ final class ChristmasView extends View {
         int n = Math.max(4, Math.round(length / spacing));
         for (int i = 0; i < n; i++) {
             measure.getPosTan(i * length / n, pos, null);
-            float glow = motion ? 0.55f + 0.45f * (float) Math.sin(now / 520.0 + i * 1.9) : 1f;
-            int color = COLORS[i % COLORS.length];
+            double x = now / 520.0 + i * 1.9;
+            float glow = motion ? 0.55f + 0.45f * (float) Math.sin(x) : 1f;
+            long turn = motion ? (long) Math.floor((x - 1.5 * Math.PI) / (2 * Math.PI)) : 0;   // + 1 at each darkest point
+            int color = COLORS[colorAt(string, i, turn)];
             halo.setColor(color);
             halo.setAlpha((int) (70 * glow));
             c.drawCircle(pos[0], pos[1], 6.5f * d, halo);

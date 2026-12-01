@@ -556,6 +556,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
             return true;
         });
         // Hold OK: the cards' menu for the title on screen (remove it from Continue watching, or hide the pick).
+        // Over a theme pack's pictures the hero sits small, out of their way, and grows while its button has focus.
+        heroOpen.setOnFocusChangeListener((v, has) -> sizeHero(has));
+        hero.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            v.setPivotX(0);
+            v.setPivotY(b - t);   // shrinks towards its bottom-left corner, so it stays just above the dock
+        });
         heroOpen.setOnLongClickListener(v -> {
             if (!featured.isEmpty()) onCardLongPress(featured.get(featuredIndex), v);
             return true;
@@ -585,6 +591,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         // featured hero is Launchio's own and shows either way: a theme pack turning dock_title off hid it.
         dockTitle = cfg.dockTitle;
         themeWallpaper = themeWallpaper(this, cfg);
+        sizeHero(false);
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         clockRefresh = new ClockRefresh(clockBlock);
@@ -2089,6 +2096,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
     private String dockBackground() {
         // A theme pack's own pictures are the point of the pack: the hero shows over them, without its backdrop.
         return themeWallpaper ? DOCK_BG_GLOW : choices().getString(DOCK_BG_KEY, DOCK_BG_BOTH);
+    }
+
+    /** Over a theme pack's pictures: the hero at 60 % until its button has focus. Full size otherwise. */
+    private void sizeHero(boolean focused) {
+        float scale = themeWallpaper && !focused ? 0.6f : 1f;
+        if (!animations || reducedMotion) {
+            hero.setScaleX(scale);
+            hero.setScaleY(scale);
+        } else {
+            hero.animate().scaleX(scale).scaleY(scale).setDuration(240).start();
+        }
     }
 
     /** The theme pack's "effects" key: "christmas" adds snow and lights; empty without a pack. */

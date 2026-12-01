@@ -1,5 +1,9 @@
 # Launchio
 
+> **Made with Claude Code.** Launchio is written with [Claude Code](https://claude.com/claude-code), Anthropic's AI
+> coding agent, working from the owner's direction, testing and review. Most of the code, docs and commit messages
+> come from Claude; commits carry a `Co-Authored-By: Claude` line.
+
 <img src="branding/launchio-banner-1280.png" width="480" alt="Launchio">
 
 A home screen for Android TV and Google TV that plays nicely with
@@ -37,3 +41,5 @@ Design language from [Nuvio](https://github.com/NuvioMedia/NuvioTV). The Outfit,
 typefaces are under the SIL Open Font License (`launcher/FONT-LICENSE-OFL*.txt`); the background photos
 are from Wikimedia Commons (`launcher/app/src/main/assets/PHOTO-CREDITS.md`). Code is MIT, see
 [LICENSE](LICENSE).
+
+Written with [Claude Code](https://claude.com/claude-code) by Anthropic, as co-author.

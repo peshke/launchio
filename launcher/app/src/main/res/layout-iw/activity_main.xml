@@ -232,6 +232,7 @@
                             android:textSize="52sp"
                             android:fontFamily="?attr/fontLight"
                             android:letterSpacing="-0.04"
+                            android:fontFeatureSettings="tnum"
                             android:includeFontPadding="false" />
                     </LinearLayout>
 

@@ -12,6 +12,12 @@ TV_HOST=192.168.1.50 tools/theme.sh --reset                # back to the built-i
 powershell -ExecutionPolicy Bypass -File tools\theme.ps1 -TvHost 192.168.1.50 themes\aurora
 ```
 
+All of CleanYourTV's theme packs are here; each folder has its own README or CREDITS. Launchio ignores
+the settings it doesn't have (the cinematic shelf, dock opacity, festive skins), so Diwali, Dussehra and
+Halloween bring their wallpapers but not their festive icons. Packs with `dock_apps` (ambient-glass,
+cinematic, default, dock-glass, glass, glass-gallery, minimal, nature-calm, red-rain, sweden) also set
+which apps sit in the dock.
+
 | Theme | What it does |
 |---|---|
 | `default/` | The built-in look written out as JSON, as a starting point for your own |

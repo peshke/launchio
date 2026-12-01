@@ -25,9 +25,24 @@ final class Inputs {
         final boolean hdmi;
         /** TvInputManager.INPUT_STATE_*, or -1 when the TV cannot be trusted to say. */
         final int state;
+        /**
+         * The HDMI port's input: the parent of a CEC device's input, else the input itself. A device's input
+         * exists only while the device is on, so the dock remembers the port, which is always there.
+         */
+        final String port;
 
         Input(String id, String label, String name, boolean hdmi, int state) {
+            this(id, id, label, name, hdmi, state);
+        }
+
+        /** Chosen in saved: by its port, or by its own id (saved before the dock remembered ports). */
+        boolean chosenIn(List<String> saved) {
+            return saved.contains(port) || saved.contains(id);
+        }
+
+        Input(String id, String port, String label, String name, boolean hdmi, int state) {
             this.id = id;
+            this.port = port;
             this.label = label;
             this.name = name;
             this.hdmi = hdmi;
@@ -36,6 +51,17 @@ final class Inputs {
     }
 
     private Inputs() {}
+
+    /** The saved choice with each CEC device's id swapped for its port's, where the device is on now. */
+    static List<String> savedAsPorts(List<String> saved, List<Input> inputs) {
+        List<String> out = new ArrayList<>();
+        for (String s : saved) {
+            String port = s;
+            for (Input in : inputs) if (in.id.equals(s)) port = in.port;
+            if (!out.contains(port)) out.add(port);
+        }
+        return out;
+    }
 
     static List<Input> list(Context ctx) {
         TvInputManager tim = (TvInputManager) ctx.getSystemService(Context.TV_INPUT_SERVICE);
@@ -97,7 +123,7 @@ final class Inputs {
                     if (name == null || name.length() == 0) name = named ? custom : device.loadLabel(ctx);
                     boolean hasName = name != null && name.length() > 0;
                     String deviceId = device.getId();
-                    out.add(new Input(deviceId, hasName ? name + " · " + label : label, hasName ? name.toString() : label,
+                    out.add(new Input(deviceId, info.getId(), hasName ? name + " · " + label : label, hasName ? name.toString() : label,
                             true, hdmiStateBogus ? -1 : tim.getInputState(deviceId)));
                 }
                 continue;

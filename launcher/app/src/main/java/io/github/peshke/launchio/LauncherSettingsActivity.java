@@ -367,7 +367,7 @@ public final class LauncherSettingsActivity extends Activity {
         boolean[] checked = new boolean[all.size()];
         for (int i = 0; i < all.size(); i++) {
             labels[i] = all.get(i).label;
-            checked[i] = chosen.contains(all.get(i).id);
+            checked[i] = all.get(i).chosenIn(chosen);
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.dock_inputs)
@@ -375,7 +375,7 @@ public final class LauncherSettingsActivity extends Activity {
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     StringBuilder ids = new StringBuilder();
                     for (int i = 0; i < all.size(); i++) {
-                        if (checked[i]) ids.append(ids.length() > 0 ? "," : "").append(all.get(i).id);
+                        if (checked[i]) ids.append(ids.length() > 0 ? "," : "").append(all.get(i).port);
                     }
                     choices.edit().putString(MainActivity.DOCK_INPUTS_KEY, ids.toString()).apply();
                     changed();
@@ -557,7 +557,7 @@ public final class LauncherSettingsActivity extends Activity {
         StringBuilder inputNames = new StringBuilder();
         List<String> dockIds = java.util.Arrays.asList(choices.getString(MainActivity.DOCK_INPUTS_KEY, "").split(","));
         for (Inputs.Input in : Inputs.list(this)) {
-            if (dockIds.contains(in.id)) inputNames.append(inputNames.length() > 0 ? ", " : "").append(in.name);
+            if (in.chosenIn(dockIds)) inputNames.append(inputNames.length() > 0 ? ", " : "").append(in.name);
         }
         dockInputsChoice.setText(getString(R.string.setting_state, getString(R.string.dock_inputs),
                 inputNames.length() > 0 ? inputNames : getString(R.string.off)));

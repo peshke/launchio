@@ -386,24 +386,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
     private final TvInputManager.TvInputCallback inputCallback = new TvInputManager.TvInputCallback() {
         @Override
         public void onInputAdded(String inputId) {
-            dockInputsCache = null;
+            dockInputsChanged();
             updateInputsButton();
         }
 
         @Override
         public void onInputRemoved(String inputId) {
-            dockInputsCache = null;
+            dockInputsChanged();
             updateInputsButton();
         }
 
         @Override
         public void onInputUpdated(String inputId) {
-            dockInputsCache = null;   // a CEC device came or went, or was renamed
+            dockInputsChanged();   // a CEC device came or went, or was renamed
         }
 
         @Override
         public void onTvInputInfoUpdated(TvInputInfo info) {
-            dockInputsCache = null;
+            dockInputsChanged();
         }
     };
     /** Listens for any VPN coming up or going down, even one this app's traffic is excluded from. */
@@ -3497,9 +3497,32 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, M
         List<Inputs.Input> out = new ArrayList<>();
         if (!saved.isEmpty()) {
             List<String> ids = java.util.Arrays.asList(saved.split(","));
-            for (Inputs.Input in : Inputs.list(this)) if (ids.contains(in.id)) out.add(in);
+            List<Inputs.Input> all = Inputs.list(this);
+            for (Inputs.Input in : all) if (in.chosenIn(ids)) out.add(in);
+            // A device chosen before the dock remembered ports: keep its port from now on, so its tile stays
+            // while the device is off.
+            String ports = android.text.TextUtils.join(",", Inputs.savedAsPorts(ids, all));
+            if (!ports.equals(saved)) choices().edit().putString(DOCK_INPUTS_KEY, ports).apply();
         }
         return dockInputsCache = out;
+    }
+
+    /** The TV's inputs changed (a CEC device woke or slept): rebuild the dock when its input tiles changed. */
+    private void dockInputsChanged() {
+        List<Inputs.Input> before = dockInputsCache;
+        dockInputsCache = null;
+        if (choices().getString(DOCK_INPUTS_KEY, "").isEmpty()) return;
+        List<Inputs.Input> now = dockInputs();
+        if (before != null && sameInputs(before, now)) return;
+        reloadApps(false);
+    }
+
+    private static boolean sameInputs(List<Inputs.Input> a, List<Inputs.Input> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            if (!a.get(i).id.equals(b.get(i).id) || !a.get(i).name.equals(b.get(i).name)) return false;
+        }
+        return true;
     }
 
     @Override
